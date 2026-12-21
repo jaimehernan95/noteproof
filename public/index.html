@@ -7,40 +7,64 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <header class="top">
-      <div>
-        <p class="eyebrow">SLAY HACKS · study tool</p>
-        <h1>NoteProof</h1>
-        <p class="lede">Turn lecture notes into a quiz that cites every answer.</p>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/">Note<span>Proof</span></a>
+        <p id="engine" class="engine">Ready for a cited quiz</p>
       </div>
-      <p id="engine" class="engine">Local citation engine ready</p>
     </header>
 
-    <main class="layout">
-      <section class="panel" aria-labelledby="notes-heading">
-        <div class="panel-head">
-          <h2 id="notes-heading">Lecture notes</h2>
-          <button type="button" id="load-sample" class="ghost">Load sample notes</button>
-        </div>
-        <label class="sr-only" for="notes">Paste lecture notes</label>
-        <textarea id="notes" rows="16" placeholder="Paste lecture notes here."></textarea>
-        <div id="proof" class="proof" hidden></div>
-        <p id="status" class="status" role="status">Load the sample notes, then make a quiz.</p>
-        <button type="button" id="make-quiz" class="primary">Make quiz</button>
+    <main class="wrap">
+      <section class="hero">
+        <p class="eyebrow">For students studying at home</p>
+        <h1>Quiz your notes. See the sentence that proves each answer.</h1>
+        <p class="lead">
+          Paste class notes, take a short quiz, and check every result against the original sentence.
+          Chatbots can invent questions. NoteProof keeps the proof on screen.
+        </p>
       </section>
 
-      <section class="panel" aria-labelledby="quiz-heading">
-        <div class="panel-head">
-          <h2 id="quiz-heading">Cited quiz</h2>
-          <p id="score" class="score" hidden></p>
-        </div>
-        <form id="quiz-form">
-          <div id="questions" class="questions">
-            <p class="empty">Questions appear here. Every answer will point back to a sentence in the notes.</p>
-          </div>
-          <button type="submit" id="check" class="primary" disabled>Check answers</button>
-        </form>
+      <section class="steps" aria-label="How to use NoteProof">
+        <p><strong>1.</strong> Load or paste notes</p>
+        <p><strong>2.</strong> Make the quiz</p>
+        <p><strong>3.</strong> Check answers and read the proof</p>
       </section>
+
+      <div class="layout">
+        <section class="card" aria-labelledby="notes-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="notes-heading">Lecture notes</h2>
+              <p class="hint">Fictional photosynthesis example. Replace it with your own notes.</p>
+            </div>
+            <button type="button" id="load-sample" class="ghost">Use sample notes</button>
+          </div>
+          <label for="notes">Your notes</label>
+          <textarea id="notes" rows="14" placeholder="Paste lecture notes here."></textarea>
+          <div id="proof" class="proof" hidden></div>
+          <p id="status" class="status" role="status">Sample notes are ready. Make a quiz when you want to start.</p>
+          <button type="button" id="make-quiz" class="primary">Make quiz</button>
+        </section>
+
+        <section class="card" aria-labelledby="quiz-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="quiz-heading">Cited quiz</h2>
+              <p class="hint">Every answer must come from a sentence in the notes.</p>
+            </div>
+            <p id="score" class="score" hidden></p>
+          </div>
+          <form id="quiz-form">
+            <div id="questions" class="questions">
+              <p class="empty">Questions appear here after you make a quiz.</p>
+            </div>
+            <div id="next-step" class="next-step" hidden>
+              Missed a question? Read the highlighted sentence, then make a new quiz from the same notes.
+            </div>
+            <button type="submit" id="check" class="primary" disabled>Check answers</button>
+          </form>
+        </section>
+      </div>
     </main>
 
     <script src="/app.js"></script>

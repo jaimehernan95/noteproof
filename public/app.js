@@ -8,6 +8,7 @@ const loadSampleBtn = document.getElementById("load-sample");
 const engineEl = document.getElementById("engine");
 const scoreEl = document.getElementById("score");
 const proofEl = document.getElementById("proof");
+const nextStepEl = document.getElementById("next-step");
 
 let quizId = null;
 let sentences = [];
@@ -24,7 +25,10 @@ function renderProof(results = []) {
     const line = document.createElement("p");
     line.textContent = sentence;
     const match = results.find((item) => item.citationIndex === index);
-    if (match) line.classList.add(match.correct ? "hit" : "miss");
+    if (match) {
+      line.classList.add(match.correct ? "hit" : "miss");
+      line.setAttribute("aria-label", match.correct ? `Correct proof: ${sentence}` : `Missed proof: ${sentence}`);
+    }
     proofEl.append(line);
   });
 }
@@ -35,14 +39,23 @@ async function loadSample() {
   notesEl.value = data.notes;
   notesEl.classList.remove("hidden");
   proofEl.hidden = true;
-  setStatus("Sample notes loaded. Make a quiz when you are ready.");
+  nextStepEl.hidden = true;
+  scoreEl.hidden = true;
+  quizId = null;
+  checkBtn.disabled = true;
+  questionsEl.replaceChildren();
+  const empty = document.createElement("p");
+  empty.className = "empty";
+  empty.textContent = "Questions appear here after you make a quiz.";
+  questionsEl.append(empty);
+  setStatus("Sample notes are ready. Make a quiz when you want to start.");
 }
 
 function renderQuestions(questions) {
   questionsEl.replaceChildren();
   questions.forEach((question, index) => {
     const card = document.createElement("article");
-    card.className = "card";
+    card.className = "question";
     card.dataset.questionId = question.id;
     const title = document.createElement("h3");
     title.textContent = `${index + 1}. ${question.prompt}`;
@@ -68,6 +81,7 @@ makeQuizBtn.addEventListener("click", async () => {
   makeQuizBtn.disabled = true;
   checkBtn.disabled = true;
   scoreEl.hidden = true;
+  nextStepEl.hidden = true;
   setStatus("Building a quiz from the notes...");
   try {
     const response = await fetch("/api/quiz", {
@@ -82,8 +96,8 @@ makeQuizBtn.addEventListener("click", async () => {
     renderQuestions(data.questions);
     renderProof();
     engineEl.textContent = data.engine === "citation-engine"
-      ? "Using the local citation engine"
-      : `Using ${data.engine}`;
+      ? "Quiz built from the notes"
+      : `Quiz built with ${data.engine}`;
     checkBtn.disabled = false;
     setStatus("Answer every question, then check the cited proof.");
   } catch (error) {
@@ -127,7 +141,12 @@ quizForm.addEventListener("submit", async (event) => {
         : `Missed. Answer: ${result.answer}. Proof: ${result.citation}`;
     });
     renderProof(data.results);
-    setStatus("Review the highlighted sentences, then retry any misses.");
+    nextStepEl.hidden = data.score === data.total;
+    setStatus(
+      data.score === data.total
+        ? "All answers match the notes."
+        : "Review the highlighted sentences, then try again."
+    );
   } catch (error) {
     setStatus(error.message);
   }
