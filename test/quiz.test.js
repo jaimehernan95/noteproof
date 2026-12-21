@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { buildCitationQuiz, gradeQuiz } = require("../lib/citation-engine");
 const { extractNotesFromFile, extractPdfText, extractCsvText } = require("../lib/extract");
+const { resolvePublicUrl, isAllowedFinalHost } = require("../lib/link-import");
 
 const notes = fs.readFileSync(path.join(__dirname, "..", "data", "sample-notes.txt"), "utf8");
 const quiz = buildCitationQuiz(notes, { count: 10 });
@@ -38,11 +39,27 @@ trailer << /Root 1 0 R >>
 %%EOF`);
 assert.ok(extractPdfText(pdf).includes("Photosynthesis uses light energy."));
 
+const improved = buildCitationQuiz(notes, {
+  count: 5,
+  feedback: "skip true/false and ask more about the Calvin cycle",
+});
+assert.ok(improved.questions.every((question) => !question.prompt.startsWith("True or false")));
+assert.ok(improved.questions.some((question) => /calvin/i.test(`${question.prompt} ${question.citation}`)));
+
 const txt = extractNotesFromFile({
   name: "notes.txt",
   mime: "text/plain",
   data: Buffer.from(notes),
 });
 assert.ok(txt.includes("Chlorophyll"));
+
+assert.strictEqual(
+  resolvePublicUrl("https://docs.google.com/document/d/abc123/edit"),
+  "https://docs.google.com/document/d/abc123/export?format=txt"
+);
+assert.throws(() => resolvePublicUrl("https://example.com/notes"), /Google Drive/);
+assert.ok(isAllowedFinalHost("doc-10-2k-docstext.googleusercontent.com"));
+assert.ok(isAllowedFinalHost("uc123.dl.dropboxusercontent.com"));
+assert.ok(!isAllowedFinalHost("example.com"));
 
 console.log("quiz tests passed");

@@ -41,7 +41,7 @@
           <p class="eyebrow">A quiet room for checking what you remember</p>
           <h1>Bring your notes. Take a short quiz. See the proof.</h1>
           <p class="lead">
-            Paste from Notes or Docs, photograph a page, dictate, or upload a file.
+            Paste from Notes or Docs, load a public cloud link, photograph a page or diagram, dictate, or upload a file.
             Every answer still has to match a sentence from your notes.
           </p>
         </div>
@@ -114,6 +114,13 @@
               </svg>
               <span class="tool-label">Dictate</span>
             </button>
+            <button type="button" id="link-notes" class="tool">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
+                <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+              </svg>
+              <span>Cloud link</span>
+            </button>
             <button type="button" id="file-notes" class="tool">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M12 16V5" />
@@ -125,9 +132,16 @@
             <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
             <input id="file-input" type="file" accept=".txt,.md,.csv,.pdf,.xlsx,text/plain,application/pdf,text/csv" hidden />
           </div>
+          <div id="link-row" class="link-row" hidden>
+            <label for="notes-link">Public Google Drive, Docs, or Dropbox link</label>
+            <div class="link-actions">
+              <input id="notes-link" type="url" placeholder="https://docs.google.com/document/d/..." />
+              <button type="button" id="load-link" class="ghost">Load link</button>
+            </div>
+          </div>
           <p class="hint input-help">
-            Copy from a notes app and paste. PDF needs selectable text. Excel works as .xlsx or CSV.
-            Old .xls files should be saved as CSV first.
+            Copy from a notes app and paste. Cloud files must be shared as anyone with the link.
+            A photo can be notes, a diagram, or a machine part. PDF needs selectable text.
           </p>
 
           <label for="notes">Your notes</label>
@@ -157,6 +171,15 @@
             <p id="score" class="score" hidden></p>
           </div>
           <p id="attempt" class="hint" hidden></p>
+          <div id="human-review" class="human-review" hidden>
+            <p class="check-line">Citation check: every answer must appear in your notes. You decide if a question is fair.</p>
+            <div id="question-flags" class="question-flags"></div>
+            <label for="quiz-feedback">Feedback for the next quiz</label>
+            <textarea id="quiz-feedback" rows="3" placeholder="Example: skip true/false, ask more about the Calvin cycle."></textarea>
+            <div class="actions">
+              <button type="button" id="improve-quiz" class="ghost">Improve quiz</button>
+            </div>
+          </div>
           <form id="quiz-form">
             <div id="questions" class="questions">
               <p class="empty">Questions appear here after you make a quiz.</p>
@@ -172,6 +195,16 @@
               <button type="button" id="new-quiz" class="ghost" hidden>Make a new quiz</button>
             </div>
           </form>
+          <section id="study-memory" class="study-memory" hidden>
+            <div class="panel-head">
+              <div>
+                <h3>Study memory</h3>
+                <p class="hint">This browser remembers recent scores, missed sentences, and your feedback.</p>
+              </div>
+              <button type="button" id="forget-study" class="ghost">Forget history</button>
+            </div>
+            <div id="study-log"></div>
+          </section>
         </section>
       </div>
     </main>

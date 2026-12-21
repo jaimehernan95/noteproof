@@ -7,6 +7,9 @@ const { buildCitationQuiz, gradeQuiz, normalizeCount, fingerprint } = require(".
 const { buildModelQuiz } = require("./lib/model-engine");
 const { extractNotesFromFile } = require("./lib/extract");
 const { ocrImage } = require("./lib/ocr");
+const { importNotesFromLink } = require("./lib/link-import");
+const { refineQuiz, collectFeedback } = require("./lib/refine");
+const { describeImage } = require("./lib/model-engine");
 
 function loadEnvFile() {
   const envPath = path.join(__dirname, ".env");
@@ -110,6 +113,7 @@ const server = http.createServer(async (req, res) => {
       const quiz = await makeQuiz(notes, {
         count: normalizeCount(body.count),
         avoid: Array.isArray(body.avoid) ? body.avoid.slice(0, 80) : [],
+        feedback: typeof body.feedback === "string" ? body.feedback.slice(0, 400) : "",
       });
       const quizId = randomUUID();
       quizzes.set(quizId, { notes, quiz });
@@ -146,6 +150,44 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    if (req.method === "POST" && req.url === "/api/link") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const notes = normalizeNotes(await importNotesFromLink(body.url));
+      send(res, 200, {
+        notes,
+        message: "Cloud notes are ready. Check the text, then make a quiz.",
+      });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/refine") {
+      const body = JSON.parse((await readBody(req)) || "{}");
+      const notes = normalizeNotes(body.notes);
+      const feedback = collectFeedback(body);
+      const quiz = await refineQuiz({
+        notes,
+        questions: Array.isArray(body.questions) ? body.questions : [],
+        avoid: Array.isArray(body.avoid) ? body.avoid.slice(0, 80) : [],
+        feedback,
+        count: normalizeCount(body.count),
+      });
+      const quizId = randomUUID();
+      quizzes.set(quizId, { notes, quiz });
+      send(res, 200, {
+        quizId,
+        engine: quiz.engine,
+        sentences: quiz.sentences,
+        questions: quiz.questions.map((question) => ({
+          id: question.id,
+          prompt: question.prompt,
+          choices: question.choices,
+          answer: question.answer,
+          citation: question.citation,
+          citationIndex: question.citationIndex,
+          fingerprint: question.fingerprint || fingerprint(question),
+        })),
+      });
+      return;
+    }
     if (req.method === "POST" && req.url === "/api/ocr") {
       const body = JSON.parse((await readBody(req, 6_000_000)) || "{}");
       const buffer = Buffer.from(String(body.data || ""), "base64");
@@ -161,11 +203,24 @@ const server = http.createServer(async (req, res) => {
             : name.endsWith(".gif")
               ? "image/gif"
               : "image/jpeg");
-      const notes = ocrImage(buffer, guessed);
-      send(res, 200, {
-        notes,
-        message: "Photo notes are ready. Fix any OCR mistakes, then make a quiz.",
-      });
+      let notes = "";
+      let message = "Photo notes are ready. Fix any OCR mistakes, then make a quiz.";
+      try {
+        notes = (await describeImage(buffer, guessed)) || "";
+        if (notes) message = "Picture notes are ready. Check the labels and details, then make a quiz.";
+      } catch (error) {
+        console.error("Image model failed; using OCR.", error.message);
+      }
+      if (!notes) notes = ocrImage(buffer, guessed);
+      notes = notes
+        .split(/\n+/)
+        .map((line) => line.replace(/^\s*(?:[-*]|\d+[.)])\s+/, "").trim())
+        .filter(Boolean)
+        .join("\n")
+        .split(/(?<=[.!?])\s+/)
+        .filter((sentence) => !/no physical|no visual|what is absent|visual defect|missing the space|writing task|these notes|no objects or parts|nothing is damaged|no .{0,40} damaged/i.test(sentence))
+        .join(" ");
+      send(res, 200, { notes, message });
       return;
     }
     if (req.method === "POST" && req.url === "/api/grade") {

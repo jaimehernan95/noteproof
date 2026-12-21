@@ -1,4 +1,5 @@
 const STORAGE_KEY = "noteproof-session-v1";
+const STUDY_KEY = "noteproof-study-v1";
 const MAX_RETRIES = 3;
 
 const notesEl = document.getElementById("notes");
@@ -24,9 +25,20 @@ const pasteBtn = document.getElementById("paste-notes");
 const photoBtn = document.getElementById("photo-notes");
 const dictateBtn = document.getElementById("dictate-notes");
 const fileBtn = document.getElementById("file-notes");
+const linkBtn = document.getElementById("link-notes");
+const linkRowEl = document.getElementById("link-row");
+const linkInput = document.getElementById("notes-link");
+const loadLinkBtn = document.getElementById("load-link");
 const photoInput = document.getElementById("photo-input");
 const fileInput = document.getElementById("file-input");
 const dictateLabel = dictateBtn.querySelector(".tool-label");
+const humanReviewEl = document.getElementById("human-review");
+const questionFlagsEl = document.getElementById("question-flags");
+const feedbackEl = document.getElementById("quiz-feedback");
+const improveBtn = document.getElementById("improve-quiz");
+const studyMemoryEl = document.getElementById("study-memory");
+const studyLogEl = document.getElementById("study-log");
+const forgetStudyBtn = document.getElementById("forget-study");
 let recognition = null;
 
 let session = emptySession();
@@ -45,7 +57,115 @@ function emptySession() {
     retriesUsed: 0,
     finished: false,
     reviewOpen: false,
+    flags: {},
+    flagNotes: {},
+    feedback: "",
   };
+}
+
+function loadStudy() {
+  try {
+    return JSON.parse(localStorage.getItem(STUDY_KEY) || "[]");
+  } catch (error) {
+    return [];
+  }
+}
+
+function saveStudy(entry) {
+  const log = [entry, ...loadStudy()].slice(0, 8);
+  localStorage.setItem(STUDY_KEY, JSON.stringify(log));
+  renderStudyMemory();
+}
+
+function renderStudyMemory() {
+  const log = loadStudy();
+  studyMemoryEl.hidden = log.length === 0;
+  studyLogEl.replaceChildren();
+  log.forEach((item) => {
+    const row = document.createElement("article");
+    row.className = "study-item";
+    const title = document.createElement("p");
+    title.textContent = `${item.score} / ${item.total} · ${item.when}`;
+    const detail = document.createElement("p");
+    const missed = (item.missed || []).slice(0, 2).join(" ");
+    detail.textContent = [
+      missed ? `Missed: ${missed}` : "No misses saved.",
+      item.feedback ? `Feedback: ${item.feedback}` : "",
+    ].filter(Boolean).join(" ");
+    row.append(title, detail);
+    studyLogEl.append(row);
+  });
+}
+
+function renderHumanReview() {
+  if (!session.questions.length) {
+    humanReviewEl.hidden = true;
+    return;
+  }
+  humanReviewEl.hidden = false;
+  feedbackEl.value = session.feedback || "";
+  questionFlagsEl.replaceChildren();
+  session.questions.forEach((question, index) => {
+    const row = document.createElement("article");
+    row.className = "flag-row";
+    const title = document.createElement("p");
+    title.textContent = `${index + 1}. ${question.prompt}`;
+    const proof = document.createElement("p");
+    proof.textContent = `Proof: ${question.citation}`;
+    const actions = document.createElement("div");
+    actions.className = "flag-actions";
+    [["ok", "Looks right"], ["improve", "Needs improvement"]].forEach(([value, label]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "ghost";
+      button.textContent = label;
+      button.setAttribute("aria-pressed", session.flags[question.id] === value ? "true" : "false");
+      button.addEventListener("click", () => {
+        session.flags[question.id] = value;
+        saveSession();
+        renderHumanReview();
+      });
+      actions.append(button);
+    });
+    row.append(title, proof, actions);
+    if (session.flags[question.id] === "improve") {
+      const box = document.createElement("div");
+      box.className = "improve-box";
+      const note = document.createElement("input");
+      note.className = "improve-note";
+      note.type = "text";
+      note.placeholder = "What should change? Type or use voice, then press Enter.";
+      note.value = session.flagNotes[question.id] || "";
+      const tools = document.createElement("div");
+      tools.className = "improve-actions";
+      const voice = document.createElement("button");
+      voice.type = "button";
+      voice.className = "ghost";
+      voice.textContent = "Speak";
+      const refine = document.createElement("button");
+      refine.type = "button";
+      refine.className = "ghost";
+      refine.textContent = "Refine questions";
+      const submitNote = () => {
+        session.flagNotes[question.id] = note.value.trim();
+        session.flags[question.id] = "improve";
+        saveSession();
+        refineQuiz();
+      };
+      note.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          submitNote();
+        }
+      });
+      voice.addEventListener("click", () => listenInto(note));
+      refine.addEventListener("click", submitNote);
+      tools.append(voice, refine);
+      box.append(note, tools);
+      row.append(box);
+    }
+    questionFlagsEl.append(row);
+  });
 }
 
 function setStatus(message) {
@@ -77,6 +197,7 @@ function renderProof(results = []) {
   proofEl.hidden = false;
   notesEl.classList.add("hidden");
   noteToolsEl.hidden = true;
+  linkRowEl.hidden = true;
   proofEl.replaceChildren();
   session.sentences.forEach((sentence, index) => {
     const line = document.createElement("p");
@@ -249,6 +370,8 @@ function restoreSession() {
     }
     updateAttemptLabel();
     showFinishedActions();
+    renderHumanReview();
+    renderStudyMemory();
     setStatus(session.finished ? "Your last quiz is still here. Review, retry, or start a new one." : "Your quiz was restored after refresh.");
     return true;
   }
@@ -261,6 +384,7 @@ async function makeQuiz({ reuse = false } = {}) {
   scoreEl.hidden = true;
   nextStepEl.hidden = true;
   reviewEl.hidden = true;
+  humanReviewEl.hidden = true;
   setStatus(reuse ? "Restarting the same quiz..." : "Building a quiz from the notes...");
   try {
     if (!reuse) {
@@ -271,6 +395,7 @@ async function makeQuiz({ reuse = false } = {}) {
           notes: notesEl.value,
           count: selectedCount(),
           avoid: session.asked,
+          feedback: session.feedback,
         }),
       });
       const data = await response.json();
@@ -293,8 +418,10 @@ async function makeQuiz({ reuse = false } = {}) {
     session.results = null;
     session.finished = false;
     session.reviewOpen = false;
+    session.flags = {};
     renderQuestions(session.questions);
     renderProof();
+    renderHumanReview();
     engineEl.textContent = session.engine === "citation-engine" ? "Quiz built from the notes" : `Quiz built with ${session.engine}`;
     checkBtn.hidden = false;
     checkBtn.disabled = false;
@@ -304,7 +431,7 @@ async function makeQuiz({ reuse = false } = {}) {
     updateAttemptLabel();
     saveSession();
     if (!statusEl.textContent.startsWith("These notes") && !statusEl.textContent.startsWith("You have seen")) {
-      setStatus("Answer every question, then check the cited proof.");
+      setStatus("Review the questions and proof, then answer or improve the quiz.");
     }
   } catch (error) {
     setStatus(error.message);
@@ -319,6 +446,102 @@ makeQuizBtn.addEventListener("click", () => {
 
 newQuizBtn.addEventListener("click", () => {
   makeQuiz();
+});
+
+async function refineQuiz() {
+  session.feedback = feedbackEl.value.trim();
+  const flagged = session.questions
+    .filter((question) => session.flags[question.id] === "improve")
+    .map((question) => question.fingerprint)
+    .filter(Boolean);
+  session.asked = [...new Set([...(session.asked || []), ...flagged])];
+  const combined = [session.feedback, ...Object.values(session.flagNotes || {})].filter(Boolean).join(". ");
+  if (combined) {
+    saveStudy({
+      when: new Date().toLocaleString(),
+      score: session.results?.score ?? "-",
+      total: session.results?.total ?? session.questions.length,
+      missed: [],
+      feedback: combined,
+    });
+  }
+  saveSession();
+  makeQuizBtn.disabled = true;
+  setStatus("Reviewing your feedback and refining the questions...");
+  try {
+    const response = await fetch("/api/refine", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        notes: notesEl.value,
+        count: selectedCount(),
+        questions: session.questions,
+        avoid: session.asked,
+        feedback: session.feedback,
+        flagNotes: session.flagNotes,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not refine the quiz.");
+    session.quizId = data.quizId;
+    session.engine = data.engine;
+    session.sentences = data.sentences || [];
+    session.questions = data.questions || [];
+    session.asked = [...new Set([...(session.asked || []), ...session.questions.map((question) => question.fingerprint).filter(Boolean)])];
+    session.answers = {};
+    session.results = null;
+    session.finished = false;
+    session.flags = {};
+    session.flagNotes = {};
+    renderQuestions(session.questions);
+    renderProof();
+    renderHumanReview();
+    engineEl.textContent = session.engine === "citation-engine" ? "Quiz built from the notes" : `Quiz refined with ${session.engine}`;
+    checkBtn.hidden = false;
+    checkBtn.disabled = false;
+    retryBtn.hidden = true;
+    reviewBtn.hidden = true;
+    newQuizBtn.hidden = true;
+    updateAttemptLabel();
+    saveSession();
+    setStatus("The questions were refined. Review them again, then answer.");
+  } catch (error) {
+    setStatus(error.message);
+  } finally {
+    makeQuizBtn.disabled = false;
+  }
+}
+
+function listenInto(input) {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    setStatus("This browser cannot dictate. Type the improvement instead.");
+    return;
+  }
+  const recognitionOnce = new SpeechRecognition();
+  recognitionOnce.lang = "en-US";
+  recognitionOnce.onresult = (event) => {
+    input.value = event.results[0][0].transcript.trim();
+    input.focus();
+  };
+  recognitionOnce.onerror = () => setStatus("Voice input stopped. Type the improvement instead.");
+  recognitionOnce.start();
+  setStatus("Listening for what needs to be improved...");
+}
+
+improveBtn.addEventListener("click", () => {
+  refineQuiz();
+});
+
+feedbackEl.addEventListener("input", () => {
+  session.feedback = feedbackEl.value;
+  saveSession();
+});
+
+forgetStudyBtn.addEventListener("click", () => {
+  localStorage.removeItem(STUDY_KEY);
+  renderStudyMemory();
+  setStatus("Study history was cleared from this browser.");
 });
 
 retryBtn.addEventListener("click", () => {
@@ -370,6 +593,13 @@ quizForm.addEventListener("submit", async (event) => {
     updateAttemptLabel();
     showFinishedActions();
     saveSession();
+    saveStudy({
+      when: new Date().toLocaleString(),
+      score: data.score,
+      total: data.total,
+      missed: data.results.filter((item) => !item.correct).map((item) => item.citation),
+      feedback: session.feedback || "",
+    });
     setStatus(
       data.score === data.total
         ? "All answers match the notes. You can review or make a new quiz."
@@ -401,6 +631,33 @@ pasteBtn.addEventListener("click", async () => {
 
 photoBtn.addEventListener("click", () => photoInput.click());
 fileBtn.addEventListener("click", () => fileInput.click());
+linkBtn.addEventListener("click", () => {
+  showNotesEditor();
+  linkRowEl.hidden = false;
+  linkInput.focus();
+});
+
+async function loadLink() {
+  setStatus("Opening the cloud link...");
+  const response = await fetch("/api/link", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url: linkInput.value }),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "Could not open that link.");
+  applyNotes(payload.notes, payload.message);
+}
+
+loadLinkBtn.addEventListener("click", () => {
+  loadLink().catch((error) => setStatus(error.message));
+});
+linkInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    loadLink().catch((error) => setStatus(error.message));
+  }
+});
 
 photoInput.addEventListener("change", () => {
   const file = photoInput.files?.[0];
@@ -476,6 +733,10 @@ clearBtn.addEventListener("click", () => {
   checkBtn.hidden = false;
   checkBtn.disabled = true;
   attemptEl.hidden = true;
+  humanReviewEl.hidden = true;
+  linkRowEl.hidden = true;
+  feedbackEl.value = "";
+  renderStudyMemory();
   engineEl.textContent = "Ready for a cited quiz";
   setStatus("Cleared. Paste, photograph, dictate, or upload notes, then start again.");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -497,6 +758,7 @@ document.querySelectorAll('input[name="count"]').forEach((input) => {
   input.addEventListener("change", saveSession);
 });
 
+renderStudyMemory();
 if (!restoreSession()) {
   loadSample().catch(() => {
     setStatus("Paste lecture notes, then make a quiz.");
