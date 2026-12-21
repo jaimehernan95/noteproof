@@ -8,3 +8,4 @@
 - Let the student flag a question, type or speak what to improve, and refine the quiz.
 - Import notes from a public Google Drive, Google Docs, or Dropbox link.
 - Read a photo, diagram, or machine part into cited study sentences.
+- Share the live quiz with a QR code, copy link, or social buttons.

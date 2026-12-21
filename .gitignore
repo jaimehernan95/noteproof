@@ -7,3 +7,7 @@ node_modules/
 .idea/
 .vscode/
 docs/demo-frames/
+*.pem
+credentials.json
+noteproof-submission.zip
+

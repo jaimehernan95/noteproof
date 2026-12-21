@@ -12,11 +12,14 @@ NoteProof is a study tool for SLAY HACKS. A student pastes notes, answers a shor
 - Grounds every question in a cited sentence
 - Grades answers, highlights misses, and lets you review or retry
 - Saves the current quiz in the browser so a refresh does not wipe it
+- Shares the live quiz with a QR code, copy link, or social buttons
 
 ## Demo
 
-- Live: local demo at `http://127.0.0.1:3000`
+- Live: [https://noteproof-93sg.onrender.com](https://noteproof-93sg.onrender.com)
+- Local: `http://127.0.0.1:3000`
 - Video: TBD
+- Share: the page includes a QR code, copy link, and social buttons for the live demo.
 
 ## Install / run
 

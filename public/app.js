@@ -1,6 +1,7 @@
 const STORAGE_KEY = "noteproof-session-v1";
 const STUDY_KEY = "noteproof-study-v1";
 const MAX_RETRIES = 3;
+const LIVE_URL = "https://noteproof-93sg.onrender.com/";
 
 const notesEl = document.getElementById("notes");
 const statusEl = document.getElementById("status");
@@ -758,7 +759,49 @@ document.querySelectorAll('input[name="count"]').forEach((input) => {
   input.addEventListener("change", saveSession);
 });
 
+function shareUrl() {
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1") return LIVE_URL;
+  return `${window.location.origin}/`;
+}
+
+function renderShareCard() {
+  const url = shareUrl();
+  const shareUrlEl = document.getElementById("share-url");
+  const shareQrEl = document.getElementById("share-qr");
+  const copyShareBtn = document.getElementById("copy-share");
+  const nativeShareBtn = document.getElementById("native-share");
+  const text = "Turn lecture notes into a quiz that cites every answer.";
+  shareUrlEl.value = url;
+  if (typeof qrcode === "function") {
+    const qr = qrcode(0, "M");
+    qr.addData(url);
+    qr.make();
+    shareQrEl.src = qr.createDataURL(6, 2);
+  }
+  document.getElementById("share-x").href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  document.getElementById("share-linkedin").href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
+  document.getElementById("share-whatsapp").href = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+  document.getElementById("share-facebook").href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+  copyShareBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setStatus("Live link copied. You can paste it anywhere.");
+    } catch (error) {
+      shareUrlEl.select();
+      setStatus("Copy the selected link, then paste it anywhere.");
+    }
+  });
+  if (navigator.share) {
+    nativeShareBtn.hidden = false;
+    nativeShareBtn.addEventListener("click", () => {
+      navigator.share({ title: "NoteProof", text, url }).catch(() => {});
+    });
+  }
+}
+
 renderStudyMemory();
+renderShareCard();
 if (!restoreSession()) {
   loadSample().catch(() => {
     setStatus("Paste lecture notes, then make a quiz.");
