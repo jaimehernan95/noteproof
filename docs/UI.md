@@ -6,7 +6,7 @@
 - **Demo moment:** Within 10 seconds the judge sees notes on the left, a **Make quiz** button, and the promise that every answer is cited.
 
 ## Main flow
-1. **Start:** Seeded notes are already loaded. The student can paste their own notes.
+1. **Start:** Seeded notes are already loaded. The student can paste, photograph, dictate, or upload notes.
 2. **Work:** **Make quiz** builds 5, 10, or 20 questions. The student answers them.
 3. **Result:** Score, correct answers, and the source sentence for each item. Missed sentences highlight in the notes.
 
@@ -17,8 +17,8 @@
 - **Remove for the demo:** Settings, accounts, history pages.
 
 ## Visual direction
-- **Mood and references:** Calm study tool. White cards, green brand, readable type.
-- **Color and type:** Light gray-green background, near-black text, one green for correct proof, one rust for misses. System sans-serif, large readable sizes.
+- **Mood and references:** Cozy study desk. Warm lamp light, paper texture, note and tool icons, rounded cards, friendly type.
+- **Color and type:** Cream background, near-black text, green brand, rust for misses. Nunito, large readable sizes.
 - **Layout:** Notes take the left half. Quiz takes the right half. On a narrow screen, notes stack above the quiz.
 - **Data presentation:** Score as `4 / 5`. Each result is a short card with the question, the student's answer, and the cited sentence.
 

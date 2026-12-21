@@ -2,6 +2,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const { buildCitationQuiz, gradeQuiz } = require("../lib/citation-engine");
+const { extractNotesFromFile, extractPdfText, extractCsvText } = require("../lib/extract");
 
 const notes = fs.readFileSync(path.join(__dirname, "..", "data", "sample-notes.txt"), "utf8");
 const quiz = buildCitationQuiz(notes, { count: 10 });
@@ -20,5 +21,28 @@ assert.ok(overlap.length < nextQuiz.questions.length, "a new quiz should prefer 
 const answers = Object.fromEntries(quiz.questions.map((question) => [question.id, question.answer]));
 const graded = gradeQuiz(quiz, answers);
 assert.strictEqual(graded.score, graded.total);
+
+const csvNotes = extractCsvText("term,meaning\nChlorophyll,green pigment that absorbs light");
+assert.ok(csvNotes.includes("Chlorophyll"), "csv notes should keep the cell text");
+
+const pdf = Buffer.from(`%PDF-1.1
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 68 >> stream
+BT /F1 12 Tf 20 100 Td (Photosynthesis uses light energy.) Tj ET
+endstream
+endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+trailer << /Root 1 0 R >>
+%%EOF`);
+assert.ok(extractPdfText(pdf).includes("Photosynthesis uses light energy."));
+
+const txt = extractNotesFromFile({
+  name: "notes.txt",
+  mime: "text/plain",
+  data: Buffer.from(notes),
+});
+assert.ok(txt.includes("Chlorophyll"));
 
 console.log("quiz tests passed");

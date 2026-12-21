@@ -7,6 +7,7 @@ NoteProof is a study tool for SLAY HACKS. A student pastes notes, answers a shor
 ![NoteProof demo: sample notes, a cited quiz, graded answers, and highlighted proof](docs/demo.gif)
 
 - Makes a 5, 10, or 20 question quiz from lecture notes
+- Accepts pasted notes, a photo, dictation, or a TXT, PDF, CSV, or Excel file
 - Grounds every question in a cited sentence
 - Grades answers, highlights misses, and lets you review or retry
 - Saves the current quiz in the browser so a refresh does not wipe it
@@ -28,7 +29,7 @@ Requires Node 18 or newer. Demo mode works with no paid keys. If `ADAPTION_API_K
 
 ## Use
 
-1. Load the sample photosynthesis notes and choose 5, 10, or 20 questions.
+1. Load the sample notes, or paste, photograph, dictate, or upload your own. Choose 5, 10, or 20 questions.
 2. Click **Make quiz**. A new quiz prefers questions you have not seen yet.
 3. Answer the questions and click **Check answers**. Review, retry up to 3 times, or clear and start again.
 
@@ -38,7 +39,10 @@ The browser sends notes to a small Node server. The server builds multiple-choic
 
 ## Limitations
 
-- Paste-only notes. PDF upload is out of scope.
+- Photo reading needs Tesseract on the computer running the server.
+- PDFs need selectable text. A scanned PDF should be photographed instead.
+- Excel works as `.xlsx` or CSV. Old `.xls` files should be saved as CSV, or the cells can be copied.
+- Dictation needs a browser speech API, such as Chrome.
 - Progress is saved in this browser only. Clearing site data removes it.
 - Without a model key, questions come from the local citation engine.
 

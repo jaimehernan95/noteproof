@@ -4,30 +4,81 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>NoteProof</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <div class="room" aria-hidden="true"></div>
     <header class="site-header">
       <div class="wrap header-inner">
-        <a class="brand" href="/">Note<span>Proof</span></a>
+        <a class="brand" href="/">
+          <span class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 4h9l3 3v13H6z" />
+              <path d="M15 4v3h3" />
+              <path d="M9 12h6M9 16h4" />
+            </svg>
+          </span>
+          <span>NoteProof</span>
+        </a>
+        <p class="desk-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 13a8 8 0 0 1 16 0" />
+            <path d="M4 13v4a2 2 0 0 0 2 2h1v-6H6a2 2 0 0 0-2 2z" />
+            <path d="M20 13v4a2 2 0 0 1-2 2h-1v-6h1a2 2 0 0 1 2 2z" />
+          </svg>
+          Study desk
+        </p>
         <p id="engine" class="engine">Ready for a cited quiz</p>
       </div>
     </header>
 
     <main class="wrap" id="top">
       <section class="hero">
-        <p class="eyebrow">For students studying at home</p>
-        <h1>Quiz your notes. See the sentence that proves each answer.</h1>
-        <p class="lead">
-          Paste class notes, take a short quiz, and check every result against the original sentence.
-          Chatbots can invent questions. NoteProof keeps the proof on screen.
-        </p>
+        <div>
+          <p class="eyebrow">A quiet room for checking what you remember</p>
+          <h1>Bring your notes. Take a short quiz. See the proof.</h1>
+          <p class="lead">
+            Paste from Notes or Docs, photograph a page, dictate, or upload a file.
+            Every answer still has to match a sentence from your notes.
+          </p>
+        </div>
+        <div class="study-scene" aria-hidden="true">
+          <svg viewBox="0 0 220 150">
+            <ellipse cx="118" cy="132" rx="78" ry="10" fill="#e7d3b4" />
+            <rect x="46" y="78" width="128" height="48" rx="8" fill="#f4e6d0" />
+            <rect x="62" y="58" width="70" height="52" rx="4" fill="#fffdf8" stroke="#d7c3a6" />
+            <path d="M70 70h50M70 80h42M70 90h46" stroke="#cbb79a" stroke-width="3" />
+            <path d="M150 46c0-16 18-16 18 0v18" fill="none" stroke="#2b6b4f" stroke-width="5" />
+            <rect x="142" y="62" width="14" height="22" rx="6" fill="#2b6b4f" />
+            <rect x="162" y="62" width="14" height="22" rx="6" fill="#2b6b4f" />
+            <circle cx="168" cy="28" r="10" fill="#f2c14e" />
+            <path d="M168 38v10" stroke="#c9a227" stroke-width="3" />
+          </svg>
+        </div>
       </section>
 
       <section class="steps" aria-label="How to use NoteProof">
-        <p><strong>1.</strong> Load or paste notes</p>
-        <p><strong>2.</strong> Make the quiz</p>
-        <p><strong>3.</strong> Check answers and read the proof</p>
+        <p>
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 4h9l3 3v13H6z"/><path d="M9 12h6M9 16h4"/></svg>
+          </span>
+          <strong>1.</strong> Add your notes
+        </p>
+        <p>
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M9 12h6M12 9v6"/></svg>
+          </span>
+          <strong>2.</strong> Make the quiz
+        </p>
+        <p>
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4 10-10"/></svg>
+          </span>
+          <strong>3.</strong> Check answers and read the proof
+        </p>
       </section>
 
       <div class="layout">
@@ -35,12 +86,52 @@
           <div class="panel-head">
             <div>
               <h2 id="notes-heading">Lecture notes</h2>
-              <p class="hint">Fictional photosynthesis example. Replace it with your own notes.</p>
+              <p class="hint">Start with the sample, or bring notes from class.</p>
             </div>
             <button type="button" id="load-sample" class="ghost">Use sample notes</button>
           </div>
+
+          <div id="note-tools" class="note-tools">
+            <button type="button" id="paste-notes" class="tool">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M8 4h8v3H8z" />
+                <path d="M7 6H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-1" />
+                <path d="M8 12h8M8 16h5" />
+              </svg>
+              <span>Paste notes</span>
+            </button>
+            <button type="button" id="photo-notes" class="tool">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+              <span>Photo</span>
+            </button>
+            <button type="button" id="dictate-notes" class="tool">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" />
+              </svg>
+              <span class="tool-label">Dictate</span>
+            </button>
+            <button type="button" id="file-notes" class="tool">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 16V5" />
+                <path d="M8 9l4-4 4 4" />
+                <path d="M5 19h14" />
+              </svg>
+              <span>Upload file</span>
+            </button>
+            <input id="photo-input" type="file" accept="image/*" capture="environment" hidden />
+            <input id="file-input" type="file" accept=".txt,.md,.csv,.pdf,.xlsx,text/plain,application/pdf,text/csv" hidden />
+          </div>
+          <p class="hint input-help">
+            Copy from a notes app and paste. PDF needs selectable text. Excel works as .xlsx or CSV.
+            Old .xls files should be saved as CSV first.
+          </p>
+
           <label for="notes">Your notes</label>
-          <textarea id="notes" rows="14" placeholder="Paste lecture notes here."></textarea>
+          <textarea id="notes" rows="14" placeholder="Paste lecture notes here, or use photo, dictate, or upload."></textarea>
           <div id="proof" class="proof" hidden></div>
 
           <fieldset class="count-picker">
@@ -85,7 +176,7 @@
       </div>
     </main>
 
-    <button type="button" id="to-top" class="to-top">Back to top</button>
+    <button type="button" id="to-top" class="to-top" hidden>Back to top</button>
     <script src="/app.js"></script>
   </body>
 </html>

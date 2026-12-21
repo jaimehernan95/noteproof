@@ -5,6 +5,8 @@ const { randomUUID } = require("crypto");
 const { normalizeNotes } = require("./lib/notes");
 const { buildCitationQuiz, gradeQuiz, normalizeCount, fingerprint } = require("./lib/citation-engine");
 const { buildModelQuiz } = require("./lib/model-engine");
+const { extractNotesFromFile } = require("./lib/extract");
+const { ocrImage } = require("./lib/ocr");
 
 function loadEnvFile() {
   const envPath = path.join(__dirname, ".env");
@@ -126,6 +128,43 @@ const server = http.createServer(async (req, res) => {
           citationIndex: question.citationIndex,
           fingerprint: question.fingerprint || fingerprint(question),
         })),
+      });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/extract") {
+      const body = JSON.parse((await readBody(req, 6_000_000)) || "{}");
+      const buffer = Buffer.from(String(body.data || ""), "base64");
+      if (!buffer.length) throw new Error("Choose a notes file first.");
+      const notes = extractNotesFromFile({
+        name: String(body.name || ""),
+        mime: String(body.mime || ""),
+        data: buffer,
+      });
+      send(res, 200, {
+        notes,
+        message: "File notes are ready. Check the text, then make a quiz.",
+      });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/ocr") {
+      const body = JSON.parse((await readBody(req, 6_000_000)) || "{}");
+      const buffer = Buffer.from(String(body.data || ""), "base64");
+      if (!buffer.length) throw new Error("Choose a photo of the notes first.");
+      const mime = String(body.mime || "");
+      const name = String(body.name || "").toLowerCase();
+      const guessed =
+        mime ||
+        (name.endsWith(".png")
+          ? "image/png"
+          : name.endsWith(".webp")
+            ? "image/webp"
+            : name.endsWith(".gif")
+              ? "image/gif"
+              : "image/jpeg");
+      const notes = ocrImage(buffer, guessed);
+      send(res, 200, {
+        notes,
+        message: "Photo notes are ready. Fix any OCR mistakes, then make a quiz.",
       });
       return;
     }

@@ -19,6 +19,15 @@ const clearBtn = document.getElementById("clear-all");
 const toTopBtn = document.getElementById("to-top");
 const reviewEl = document.getElementById("review");
 const attemptEl = document.getElementById("attempt");
+const noteToolsEl = document.getElementById("note-tools");
+const pasteBtn = document.getElementById("paste-notes");
+const photoBtn = document.getElementById("photo-notes");
+const dictateBtn = document.getElementById("dictate-notes");
+const fileBtn = document.getElementById("file-notes");
+const photoInput = document.getElementById("photo-input");
+const fileInput = document.getElementById("file-input");
+const dictateLabel = dictateBtn.querySelector(".tool-label");
+let recognition = null;
 
 let session = emptySession();
 
@@ -67,6 +76,7 @@ function loadSession() {
 function renderProof(results = []) {
   proofEl.hidden = false;
   notesEl.classList.add("hidden");
+  noteToolsEl.hidden = true;
   proofEl.replaceChildren();
   session.sentences.forEach((sentence, index) => {
     const line = document.createElement("p");
@@ -83,6 +93,45 @@ function renderProof(results = []) {
 function showNotesEditor() {
   notesEl.classList.remove("hidden");
   proofEl.hidden = true;
+  noteToolsEl.hidden = false;
+}
+
+function applyNotes(text, message) {
+  notesEl.value = text;
+  session.notes = text;
+  showNotesEditor();
+  saveSession();
+  setStatus(message);
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      resolve(result.includes(",") ? result.split(",")[1] : result);
+    };
+    reader.onerror = () => reject(new Error("Could not read that file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function sendNotesFile(file, endpoint) {
+  if (!file) return;
+  setStatus(endpoint === "/api/ocr" ? "Reading the photo..." : "Reading the file...");
+  const data = await readFileAsBase64(file);
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: file.name,
+      mime: file.type,
+      data,
+    }),
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error || "Could not read those notes.");
+  applyNotes(payload.notes, payload.message);
 }
 
 function renderQuestions(questions, answers = {}, locked = false) {
@@ -335,6 +384,78 @@ loadSampleBtn.addEventListener("click", () => {
   loadSample().catch((error) => setStatus(error.message));
 });
 
+pasteBtn.addEventListener("click", async () => {
+  showNotesEditor();
+  notesEl.focus();
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text.trim()) {
+      applyNotes(text, "Pasted notes from the clipboard. Make a quiz when you are ready.");
+      return;
+    }
+  } catch (error) {
+    // Clipboard access can be blocked; focusing the box still lets the student paste.
+  }
+  setStatus("Paste your notes into the box. You can copy them from Notes, Docs, or a PDF.");
+});
+
+photoBtn.addEventListener("click", () => photoInput.click());
+fileBtn.addEventListener("click", () => fileInput.click());
+
+photoInput.addEventListener("change", () => {
+  const file = photoInput.files?.[0];
+  photoInput.value = "";
+  sendNotesFile(file, "/api/ocr").catch((error) => setStatus(error.message));
+});
+
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files?.[0];
+  fileInput.value = "";
+  sendNotesFile(file, "/api/extract").catch((error) => setStatus(error.message));
+});
+
+dictateBtn.addEventListener("click", () => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    setStatus("This browser cannot dictate. Paste the notes or use Chrome.");
+    return;
+  }
+  if (recognition) {
+    recognition.stop();
+    recognition = null;
+    dictateBtn.setAttribute("aria-pressed", "false");
+    dictateLabel.textContent = "Dictate";
+    setStatus("Stopped dictation. Edit the notes if needed, then make a quiz.");
+    return;
+  }
+  showNotesEditor();
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-US";
+  recognition.continuous = true;
+  recognition.interimResults = false;
+  recognition.onresult = (event) => {
+    const pieces = [];
+    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      if (event.results[i].isFinal) pieces.push(event.results[i][0].transcript.trim());
+    }
+    if (!pieces.length) return;
+    const next = [notesEl.value.trim(), pieces.join(" ")].filter(Boolean).join("\n");
+    applyNotes(next, "Listening... speak your notes, then tap Dictate again to stop.");
+  };
+  recognition.onerror = () => {
+    setStatus("Dictation stopped. You can try again or paste the notes.");
+  };
+  recognition.onend = () => {
+    recognition = null;
+    dictateBtn.setAttribute("aria-pressed", "false");
+    dictateLabel.textContent = "Dictate";
+  };
+  recognition.start();
+  dictateBtn.setAttribute("aria-pressed", "true");
+  dictateLabel.textContent = "Stop dictation";
+  setStatus("Listening... speak your notes, then tap Dictate again to stop.");
+});
+
 clearBtn.addEventListener("click", () => {
   localStorage.removeItem(STORAGE_KEY);
   session = emptySession();
@@ -356,13 +477,20 @@ clearBtn.addEventListener("click", () => {
   checkBtn.disabled = true;
   attemptEl.hidden = true;
   engineEl.textContent = "Ready for a cited quiz";
-  setStatus("Cleared. Load the sample notes or paste your own, then start again.");
+  setStatus("Cleared. Paste, photograph, dictate, or upload notes, then start again.");
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
+
+function updateToTop() {
+  toTopBtn.hidden = window.scrollY < 240;
+}
 
 toTopBtn.addEventListener("click", () => {
   window.scrollTo({ top: 0, behavior: "smooth" });
 });
+
+window.addEventListener("scroll", updateToTop, { passive: true });
+updateToTop();
 
 notesEl.addEventListener("input", saveSession);
 document.querySelectorAll('input[name="count"]').forEach((input) => {
