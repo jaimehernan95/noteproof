@@ -4,9 +4,12 @@ Turn lecture notes into a quiz that cites every answer.
 
 NoteProof is a study tool for SLAY HACKS. A student pastes notes, answers a short quiz, and sees the exact source sentence for each item.
 
-- Makes a quiz from lecture notes
+![NoteProof demo: sample notes, a cited quiz, graded answers, and highlighted proof](docs/demo.gif)
+
+- Makes a 5, 10, or 20 question quiz from lecture notes
 - Grounds every question in a cited sentence
-- Grades answers and highlights misses in the notes
+- Grades answers, highlights misses, and lets you review or retry
+- Saves the current quiz in the browser so a refresh does not wipe it
 
 ## Demo
 
@@ -16,7 +19,7 @@ NoteProof is a study tool for SLAY HACKS. A student pastes notes, answers a shor
 ## Install / run
 
 ```sh
-git clone https://github.com/OWNER/REPO.git
+git clone https://github.com/jaimehernan95/noteproof.git
 cd noteproof
 node server.js
 ```
@@ -25,9 +28,9 @@ Requires Node 18 or newer. Demo mode works with no paid keys. If `ADAPTION_API_K
 
 ## Use
 
-1. Load the sample photosynthesis notes.
-2. Click **Make quiz**.
-3. Answer the questions and click **Check answers**. The score and cited proof appear on the same screen.
+1. Load the sample photosynthesis notes and choose 5, 10, or 20 questions.
+2. Click **Make quiz**. A new quiz prefers questions you have not seen yet.
+3. Answer the questions and click **Check answers**. Review, retry up to 3 times, or clear and start again.
 
 ## How it works
 
@@ -36,7 +39,7 @@ The browser sends notes to a small Node server. The server builds multiple-choic
 ## Limitations
 
 - Paste-only notes. PDF upload is out of scope.
-- Quizzes live in memory and disappear when the server restarts.
+- Progress is saved in this browser only. Clearing site data removes it.
 - Without a model key, questions come from the local citation engine.
 
 ## Security

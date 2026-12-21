@@ -1,3 +1,6 @@
+const STORAGE_KEY = "noteproof-session-v1";
+const MAX_RETRIES = 3;
+
 const notesEl = document.getElementById("notes");
 const statusEl = document.getElementById("status");
 const questionsEl = document.getElementById("questions");
@@ -9,19 +12,63 @@ const engineEl = document.getElementById("engine");
 const scoreEl = document.getElementById("score");
 const proofEl = document.getElementById("proof");
 const nextStepEl = document.getElementById("next-step");
+const retryBtn = document.getElementById("retry-quiz");
+const reviewBtn = document.getElementById("review-quiz");
+const newQuizBtn = document.getElementById("new-quiz");
+const clearBtn = document.getElementById("clear-all");
+const toTopBtn = document.getElementById("to-top");
+const reviewEl = document.getElementById("review");
+const attemptEl = document.getElementById("attempt");
 
-let quizId = null;
-let sentences = [];
+let session = emptySession();
+
+function emptySession() {
+  return {
+    notes: "",
+    count: 5,
+    quizId: null,
+    engine: "",
+    sentences: [],
+    questions: [],
+    answers: {},
+    results: null,
+    asked: [],
+    retriesUsed: 0,
+    finished: false,
+    reviewOpen: false,
+  };
+}
 
 function setStatus(message) {
   statusEl.textContent = message;
+}
+
+function selectedCount() {
+  const checked = document.querySelector('input[name="count"]:checked');
+  return Number(checked?.value || 5);
+}
+
+function saveSession() {
+  session.notes = notesEl.value;
+  session.count = selectedCount();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return { ...emptySession(), ...JSON.parse(raw) };
+  } catch (error) {
+    return null;
+  }
 }
 
 function renderProof(results = []) {
   proofEl.hidden = false;
   notesEl.classList.add("hidden");
   proofEl.replaceChildren();
-  sentences.forEach((sentence, index) => {
+  session.sentences.forEach((sentence, index) => {
     const line = document.createElement("p");
     line.textContent = sentence;
     const match = results.find((item) => item.citationIndex === index);
@@ -33,25 +80,12 @@ function renderProof(results = []) {
   });
 }
 
-async function loadSample() {
-  const response = await fetch("/api/sample");
-  const data = await response.json();
-  notesEl.value = data.notes;
+function showNotesEditor() {
   notesEl.classList.remove("hidden");
   proofEl.hidden = true;
-  nextStepEl.hidden = true;
-  scoreEl.hidden = true;
-  quizId = null;
-  checkBtn.disabled = true;
-  questionsEl.replaceChildren();
-  const empty = document.createElement("p");
-  empty.className = "empty";
-  empty.textContent = "Questions appear here after you make a quiz.";
-  questionsEl.append(empty);
-  setStatus("Sample notes are ready. Make a quiz when you want to start.");
 }
 
-function renderQuestions(questions) {
+function renderQuestions(questions, answers = {}, locked = false) {
   questionsEl.replaceChildren();
   questions.forEach((question, index) => {
     const card = document.createElement("article");
@@ -68,6 +102,12 @@ function renderQuestions(questions) {
       input.name = question.id;
       input.value = choice;
       input.required = true;
+      input.checked = answers[question.id] === choice;
+      input.disabled = locked;
+      input.addEventListener("change", () => {
+        session.answers[question.id] = choice;
+        saveSession();
+      });
       const text = document.createElement("span");
       text.textContent = choice;
       label.append(input, text);
@@ -77,75 +117,214 @@ function renderQuestions(questions) {
   });
 }
 
-makeQuizBtn.addEventListener("click", async () => {
+function renderResults(results) {
+  results.forEach((result) => {
+    const card = questionsEl.querySelector(`[data-question-id="${result.id}"]`);
+    if (!card) return;
+    let line = card.querySelector(".result");
+    if (!line) {
+      line = document.createElement("p");
+      line.className = "result";
+      card.append(line);
+    }
+    line.classList.toggle("ok", result.correct);
+    line.classList.toggle("bad", !result.correct);
+    line.textContent = result.correct
+      ? `Correct. Proof: ${result.citation}`
+      : `Missed. Answer: ${result.answer}. Proof: ${result.citation}`;
+  });
+}
+
+function renderReview(results) {
+  reviewEl.hidden = false;
+  reviewEl.replaceChildren();
+  results.forEach((result, index) => {
+    const item = document.createElement("article");
+    const title = document.createElement("p");
+    title.textContent = `${index + 1}. ${result.prompt}`;
+    const detail = document.createElement("p");
+    detail.textContent = `${result.correct ? "Correct" : "Missed"}. Your answer: ${result.given || "none"}. Correct answer: ${result.answer}. Proof: ${result.citation}`;
+    item.append(title, detail);
+    reviewEl.append(item);
+  });
+}
+
+function updateAttemptLabel() {
+  if (!session.questions.length) {
+    attemptEl.hidden = true;
+    return;
+  }
+  attemptEl.hidden = false;
+  const left = Math.max(0, MAX_RETRIES - session.retriesUsed);
+  attemptEl.textContent = session.finished
+    ? `Retries left for this quiz: ${left}`
+    : `Attempt ${session.retriesUsed + 1} of ${MAX_RETRIES + 1}`;
+}
+
+function showFinishedActions() {
+  const canRetry = session.finished && session.retriesUsed < MAX_RETRIES;
+  retryBtn.hidden = !canRetry;
+  reviewBtn.hidden = !session.finished;
+  newQuizBtn.hidden = !session.finished;
+  checkBtn.hidden = session.finished;
+  checkBtn.disabled = session.finished;
+}
+
+async function loadSample() {
+  const response = await fetch("/api/sample");
+  const data = await response.json();
+  notesEl.value = data.notes;
+  session.notes = data.notes;
+  showNotesEditor();
+  saveSession();
+  setStatus("Sample notes are ready. Make a quiz when you want to start.");
+}
+
+function restoreSession() {
+  const saved = loadSession();
+  if (!saved) return false;
+  session = saved;
+  notesEl.value = session.notes || "";
+  const countInput = document.querySelector(`input[name="count"][value="${session.count || 5}"]`);
+  if (countInput) countInput.checked = true;
+  if (session.questions.length) {
+    renderQuestions(session.questions, session.answers, session.finished);
+    renderProof(session.results?.results || []);
+    engineEl.textContent = session.engine === "citation-engine" ? "Quiz built from the notes" : `Quiz built with ${session.engine || "saved quiz"}`;
+    if (session.results) {
+      scoreEl.hidden = false;
+      scoreEl.textContent = `${session.results.score} / ${session.results.total}`;
+      renderResults(session.results.results);
+      nextStepEl.hidden = session.results.score === session.results.total;
+      if (session.reviewOpen) renderReview(session.results.results);
+    }
+    updateAttemptLabel();
+    showFinishedActions();
+    setStatus(session.finished ? "Your last quiz is still here. Review, retry, or start a new one." : "Your quiz was restored after refresh.");
+    return true;
+  }
+  return Boolean(session.notes);
+}
+
+async function makeQuiz({ reuse = false } = {}) {
   makeQuizBtn.disabled = true;
   checkBtn.disabled = true;
   scoreEl.hidden = true;
   nextStepEl.hidden = true;
-  setStatus("Building a quiz from the notes...");
+  reviewEl.hidden = true;
+  setStatus(reuse ? "Restarting the same quiz..." : "Building a quiz from the notes...");
   try {
-    const response = await fetch("/api/quiz", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ notes: notesEl.value }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || "Could not make a quiz.");
-    quizId = data.quizId;
-    sentences = data.sentences || [];
-    renderQuestions(data.questions);
+    if (!reuse) {
+      const response = await fetch("/api/quiz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          notes: notesEl.value,
+          count: selectedCount(),
+          avoid: session.asked,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not make a quiz.");
+      session.quizId = data.quizId;
+      session.engine = data.engine;
+      session.sentences = data.sentences || [];
+      session.questions = data.questions || [];
+      session.asked = [...new Set([...(session.asked || []), ...session.questions.map((question) => question.fingerprint).filter(Boolean)])];
+      session.retriesUsed = 0;
+      if (data.questions.length < selectedCount()) {
+        setStatus(`These notes only support ${data.questions.length} cited questions right now.`);
+      } else if (data.reusedQuestions) {
+        setStatus("You have seen most questions from these notes, so some items may repeat.");
+      }
+    } else {
+      session.retriesUsed += 1;
+    }
+    session.answers = {};
+    session.results = null;
+    session.finished = false;
+    session.reviewOpen = false;
+    renderQuestions(session.questions);
     renderProof();
-    engineEl.textContent = data.engine === "citation-engine"
-      ? "Quiz built from the notes"
-      : `Quiz built with ${data.engine}`;
+    engineEl.textContent = session.engine === "citation-engine" ? "Quiz built from the notes" : `Quiz built with ${session.engine}`;
+    checkBtn.hidden = false;
     checkBtn.disabled = false;
-    setStatus("Answer every question, then check the cited proof.");
+    retryBtn.hidden = true;
+    reviewBtn.hidden = true;
+    newQuizBtn.hidden = true;
+    updateAttemptLabel();
+    saveSession();
+    if (!statusEl.textContent.startsWith("These notes") && !statusEl.textContent.startsWith("You have seen")) {
+      setStatus("Answer every question, then check the cited proof.");
+    }
   } catch (error) {
     setStatus(error.message);
   } finally {
     makeQuizBtn.disabled = false;
   }
+}
+
+makeQuizBtn.addEventListener("click", () => {
+  makeQuiz();
+});
+
+newQuizBtn.addEventListener("click", () => {
+  makeQuiz();
+});
+
+retryBtn.addEventListener("click", () => {
+  if (session.retriesUsed >= MAX_RETRIES) {
+    setStatus("You already retried this quiz 3 times. Make a new quiz to continue.");
+    return;
+  }
+  makeQuiz({ reuse: true });
+});
+
+reviewBtn.addEventListener("click", () => {
+  if (session.results) {
+    session.reviewOpen = true;
+    renderReview(session.results.results);
+    saveSession();
+  }
 });
 
 quizForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!quizId) return;
+  if (!session.questions.length) return;
   const answers = {};
   new FormData(quizForm).forEach((value, key) => {
     answers[key] = String(value);
   });
+  session.answers = answers;
   setStatus("Checking answers against the notes...");
   try {
     const response = await fetch("/api/grade", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ quizId, answers }),
+      body: JSON.stringify({
+        quizId: session.quizId,
+        answers,
+        questions: session.questions,
+      }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not grade the quiz.");
+    session.results = data;
+    session.finished = true;
+    session.reviewOpen = false;
     scoreEl.hidden = false;
     scoreEl.textContent = `${data.score} / ${data.total}`;
-    data.results.forEach((result) => {
-      const card = questionsEl.querySelector(`[data-question-id="${result.id}"]`);
-      if (!card) return;
-      let line = card.querySelector(".result");
-      if (!line) {
-        line = document.createElement("p");
-        line.className = "result";
-        card.append(line);
-      }
-      line.classList.toggle("ok", result.correct);
-      line.classList.toggle("bad", !result.correct);
-      line.textContent = result.correct
-        ? `Correct. Proof: ${result.citation}`
-        : `Missed. Answer: ${result.answer}. Proof: ${result.citation}`;
-    });
+    renderQuestions(session.questions, session.answers, true);
+    renderResults(data.results);
     renderProof(data.results);
     nextStepEl.hidden = data.score === data.total;
+    updateAttemptLabel();
+    showFinishedActions();
+    saveSession();
     setStatus(
       data.score === data.total
-        ? "All answers match the notes."
-        : "Review the highlighted sentences, then try again."
+        ? "All answers match the notes. You can review or make a new quiz."
+        : "Review the highlighted sentences, then retry or make a new quiz."
     );
   } catch (error) {
     setStatus(error.message);
@@ -156,6 +335,42 @@ loadSampleBtn.addEventListener("click", () => {
   loadSample().catch((error) => setStatus(error.message));
 });
 
-loadSample().catch(() => {
-  setStatus("Paste lecture notes, then make a quiz.");
+clearBtn.addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEY);
+  session = emptySession();
+  notesEl.value = "";
+  showNotesEditor();
+  questionsEl.replaceChildren();
+  const empty = document.createElement("p");
+  empty.className = "empty";
+  empty.textContent = "Questions appear here after you make a quiz.";
+  questionsEl.append(empty);
+  reviewEl.hidden = true;
+  reviewEl.replaceChildren();
+  scoreEl.hidden = true;
+  nextStepEl.hidden = true;
+  retryBtn.hidden = true;
+  reviewBtn.hidden = true;
+  newQuizBtn.hidden = true;
+  checkBtn.hidden = false;
+  checkBtn.disabled = true;
+  attemptEl.hidden = true;
+  engineEl.textContent = "Ready for a cited quiz";
+  setStatus("Cleared. Load the sample notes or paste your own, then start again.");
+  window.scrollTo({ top: 0, behavior: "smooth" });
 });
+
+toTopBtn.addEventListener("click", () => {
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+
+notesEl.addEventListener("input", saveSession);
+document.querySelectorAll('input[name="count"]').forEach((input) => {
+  input.addEventListener("change", saveSession);
+});
+
+if (!restoreSession()) {
+  loadSample().catch(() => {
+    setStatus("Paste lecture notes, then make a quiz.");
+  });
+}

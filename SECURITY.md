@@ -1,7 +1,7 @@
 # Security Policy
 
 Please report vulnerabilities privately through
-[GitHub security advisories](https://github.com/OWNER/REPO/security/advisories/new).
+[GitHub security advisories](https://github.com/jaimehernan95/noteproof/security/advisories/new).
 Do not open a public issue for a suspected vulnerability.
 
 Only the latest version on the `main` branch is currently supported with

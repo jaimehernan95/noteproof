@@ -3,7 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
 const { normalizeNotes } = require("./lib/notes");
-const { buildCitationQuiz, gradeQuiz } = require("./lib/citation-engine");
+const { buildCitationQuiz, gradeQuiz, normalizeCount, fingerprint } = require("./lib/citation-engine");
 const { buildModelQuiz } = require("./lib/model-engine");
 
 function loadEnvFile() {
@@ -80,14 +80,16 @@ function serveStatic(req, res) {
   });
 }
 
-async function makeQuiz(notes) {
+async function makeQuiz(notes, options) {
   try {
-    const modelQuiz = await buildModelQuiz(notes);
-    if (modelQuiz) return modelQuiz;
+    const modelQuiz = await buildModelQuiz(notes, options.count);
+    if (modelQuiz && modelQuiz.questions.length >= Math.min(options.count, 5)) {
+      return modelQuiz;
+    }
   } catch (error) {
     console.error("Model quiz failed; using citation engine.", error.message);
   }
-  return buildCitationQuiz(notes);
+  return buildCitationQuiz(notes, options);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -103,17 +105,26 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/api/quiz") {
       const body = JSON.parse(await readBody(req) || "{}");
       const notes = normalizeNotes(body.notes);
-      const quiz = await makeQuiz(notes);
+      const quiz = await makeQuiz(notes, {
+        count: normalizeCount(body.count),
+        avoid: Array.isArray(body.avoid) ? body.avoid.slice(0, 80) : [],
+      });
       const quizId = randomUUID();
       quizzes.set(quizId, { notes, quiz });
       send(res, 200, {
         quizId,
         engine: quiz.engine,
+        requestedCount: quiz.requestedCount || quiz.questions.length,
+        reusedQuestions: Boolean(quiz.reusedQuestions),
         sentences: quiz.sentences,
         questions: quiz.questions.map((question) => ({
           id: question.id,
           prompt: question.prompt,
           choices: question.choices,
+          answer: question.answer,
+          citation: question.citation,
+          citationIndex: question.citationIndex,
+          fingerprint: question.fingerprint || fingerprint(question),
         })),
       });
       return;
@@ -121,11 +132,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && req.url === "/api/grade") {
       const body = JSON.parse(await readBody(req) || "{}");
       const stored = quizzes.get(body.quizId);
-      if (!stored) {
+      const quiz = stored?.quiz || (Array.isArray(body.questions) ? { questions: body.questions } : null);
+      if (!quiz) {
         send(res, 400, { error: "Make a quiz before checking answers." });
         return;
       }
-      send(res, 200, gradeQuiz(stored.quiz, body.answers || {}));
+      send(res, 200, gradeQuiz(quiz, body.answers || {}));
       return;
     }
     if (req.method === "GET") {

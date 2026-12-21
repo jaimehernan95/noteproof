@@ -14,7 +14,7 @@
       </div>
     </header>
 
-    <main class="wrap">
+    <main class="wrap" id="top">
       <section class="hero">
         <p class="eyebrow">For students studying at home</p>
         <h1>Quiz your notes. See the sentence that proves each answer.</h1>
@@ -42,31 +42,50 @@
           <label for="notes">Your notes</label>
           <textarea id="notes" rows="14" placeholder="Paste lecture notes here."></textarea>
           <div id="proof" class="proof" hidden></div>
+
+          <fieldset class="count-picker">
+            <legend>How many questions?</legend>
+            <label><input type="radio" name="count" value="5" checked /> 5</label>
+            <label><input type="radio" name="count" value="10" /> 10</label>
+            <label><input type="radio" name="count" value="20" /> 20</label>
+          </fieldset>
+
           <p id="status" class="status" role="status">Sample notes are ready. Make a quiz when you want to start.</p>
-          <button type="button" id="make-quiz" class="primary">Make quiz</button>
+          <div class="actions">
+            <button type="button" id="make-quiz" class="primary">Make quiz</button>
+            <button type="button" id="clear-all" class="ghost">Clear and start again</button>
+          </div>
         </section>
 
         <section class="card" aria-labelledby="quiz-heading">
           <div class="panel-head">
             <div>
               <h2 id="quiz-heading">Cited quiz</h2>
-              <p class="hint">Every answer must come from a sentence in the notes.</p>
+              <p class="hint">A new quiz prefers questions you have not seen yet. You can retry the same quiz up to 3 times.</p>
             </div>
             <p id="score" class="score" hidden></p>
           </div>
+          <p id="attempt" class="hint" hidden></p>
           <form id="quiz-form">
             <div id="questions" class="questions">
               <p class="empty">Questions appear here after you make a quiz.</p>
             </div>
+            <div id="review" class="review" hidden></div>
             <div id="next-step" class="next-step" hidden>
-              Missed a question? Read the highlighted sentence, then make a new quiz from the same notes.
+              Missed a question? Read the highlighted sentence, then retry this quiz or make a new one.
             </div>
-            <button type="submit" id="check" class="primary" disabled>Check answers</button>
+            <div class="actions">
+              <button type="submit" id="check" class="primary" disabled>Check answers</button>
+              <button type="button" id="retry-quiz" class="ghost" hidden>Retry this quiz</button>
+              <button type="button" id="review-quiz" class="ghost" hidden>Review answers</button>
+              <button type="button" id="new-quiz" class="ghost" hidden>Make a new quiz</button>
+            </div>
           </form>
         </section>
       </div>
     </main>
 
+    <button type="button" id="to-top" class="to-top">Back to top</button>
     <script src="/app.js"></script>
   </body>
 </html>

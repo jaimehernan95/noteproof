@@ -7,7 +7,7 @@
 
 ## Main flow
 1. **Start:** Seeded notes are already loaded. The student can paste their own notes.
-2. **Work:** **Make quiz** builds five questions. The student answers them.
+2. **Work:** **Make quiz** builds 5, 10, or 20 questions. The student answers them.
 3. **Result:** Score, correct answers, and the source sentence for each item. Missed sentences highlight in the notes.
 
 ## Screen and content hierarchy

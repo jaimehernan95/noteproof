@@ -8,3 +8,13 @@ The light-dependent reactions happen in the thylakoid membrane and produce ATP a
 Oxygen is released during the light-dependent reactions when water molecules are split.
 The Calvin cycle happens in the stroma and uses ATP and NADPH to build glucose from carbon dioxide.
 If a plant does not get enough light, the rate of photosynthesis falls because fewer light-dependent reactions can run.
+Stomata are tiny pores on the leaf surface that let carbon dioxide enter and oxygen leave.
+The cuticle is a waxy layer that reduces water loss from the leaf.
+Xylem carries water from the roots up to the leaves.
+Phloem carries sugar made in the leaves to the rest of the plant.
+Aerobic respiration later breaks down glucose and releases usable energy for the plant.
+Leaves look green because chlorophyll reflects green light and absorbs other colors.
+The stroma is the fluid around the thylakoids inside a chloroplast.
+ATP stores energy that the Calvin cycle uses to build sugar.
+NADPH carries high-energy electrons into the Calvin cycle.
+Without chlorophyll, a plant cannot capture enough light to keep photosynthesis going.
