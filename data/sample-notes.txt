@@ -1,0 +1,10 @@
+Photosynthesis lecture notes
+
+Photosynthesis is the process plants use to turn light energy into chemical energy.
+The overall reaction uses carbon dioxide and water to make glucose and oxygen.
+Chlorophyll is the green pigment that absorbs light, mainly in the blue and red parts of the spectrum.
+Chlorophyll sits inside chloroplasts, which are organelles found in plant cells.
+The light-dependent reactions happen in the thylakoid membrane and produce ATP and NADPH.
+Oxygen is released during the light-dependent reactions when water molecules are split.
+The Calvin cycle happens in the stroma and uses ATP and NADPH to build glucose from carbon dioxide.
+If a plant does not get enough light, the rate of photosynthesis falls because fewer light-dependent reactions can run.

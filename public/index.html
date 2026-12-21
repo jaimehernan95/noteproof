@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NoteProof</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <p class="eyebrow">SLAY HACKS · study tool</p>
+        <h1>NoteProof</h1>
+        <p class="lede">Turn lecture notes into a quiz that cites every answer.</p>
+      </div>
+      <p id="engine" class="engine">Local citation engine ready</p>
+    </header>
+
+    <main class="layout">
+      <section class="panel" aria-labelledby="notes-heading">
+        <div class="panel-head">
+          <h2 id="notes-heading">Lecture notes</h2>
+          <button type="button" id="load-sample" class="ghost">Load sample notes</button>
+        </div>
+        <label class="sr-only" for="notes">Paste lecture notes</label>
+        <textarea id="notes" rows="16" placeholder="Paste lecture notes here."></textarea>
+        <div id="proof" class="proof" hidden></div>
+        <p id="status" class="status" role="status">Load the sample notes, then make a quiz.</p>
+        <button type="button" id="make-quiz" class="primary">Make quiz</button>
+      </section>
+
+      <section class="panel" aria-labelledby="quiz-heading">
+        <div class="panel-head">
+          <h2 id="quiz-heading">Cited quiz</h2>
+          <p id="score" class="score" hidden></p>
+        </div>
+        <form id="quiz-form">
+          <div id="questions" class="questions">
+            <p class="empty">Questions appear here. Every answer will point back to a sentence in the notes.</p>
+          </div>
+          <button type="submit" id="check" class="primary" disabled>Check answers</button>
+        </form>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

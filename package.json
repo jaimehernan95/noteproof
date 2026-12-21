@@ -1,0 +1,15 @@
+{
+  "name": "noteproof",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn lecture notes into a quiz that cites every answer.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/quiz.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}

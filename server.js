@@ -1,0 +1,143 @@
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { randomUUID } = require("crypto");
+const { normalizeNotes } = require("./lib/notes");
+const { buildCitationQuiz, gradeQuiz } = require("./lib/citation-engine");
+const { buildModelQuiz } = require("./lib/model-engine");
+
+function loadEnvFile() {
+  const envPath = path.join(__dirname, ".env");
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, "utf8").split("\n");
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#") || !trimmed.includes("=")) continue;
+    const index = trimmed.indexOf("=");
+    const key = trimmed.slice(0, index).trim();
+    const value = trimmed.slice(index + 1).trim();
+    if (key && process.env[key] === undefined) process.env[key] = value;
+  }
+}
+
+loadEnvFile();
+
+const PORT = Number(process.env.PORT || 3000);
+const PUBLIC = path.join(__dirname, "public");
+const SAMPLE = fs.readFileSync(path.join(__dirname, "data", "sample-notes.txt"), "utf8");
+const quizzes = new Map();
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".svg": "image/svg+xml",
+};
+
+function send(res, status, body, headers = {}) {
+  const payload = typeof body === "string" ? body : JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": typeof body === "string" ? "text/plain; charset=utf-8" : "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    ...headers,
+  });
+  res.end(payload);
+}
+
+function readBody(req, limit = 20000) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error("Request is too large."));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+function serveStatic(req, res) {
+  const urlPath = req.url === "/" ? "/index.html" : req.url.split("?")[0];
+  const filePath = path.normalize(path.join(PUBLIC, urlPath));
+  if (!filePath.startsWith(PUBLIC)) {
+    send(res, 403, "Forbidden");
+    return;
+  }
+  fs.readFile(filePath, (error, data) => {
+    if (error) {
+      send(res, 404, "Not found");
+      return;
+    }
+    res.writeHead(200, { "Content-Type": MIME[path.extname(filePath)] || "application/octet-stream" });
+    res.end(data);
+  });
+}
+
+async function makeQuiz(notes) {
+  try {
+    const modelQuiz = await buildModelQuiz(notes);
+    if (modelQuiz) return modelQuiz;
+  } catch (error) {
+    console.error("Model quiz failed; using citation engine.", error.message);
+  }
+  return buildCitationQuiz(notes);
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (req.method === "GET" && req.url === "/healthz") {
+      send(res, 200, { status: "ok" });
+      return;
+    }
+    if (req.method === "GET" && req.url === "/api/sample") {
+      send(res, 200, { notes: SAMPLE });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/quiz") {
+      const body = JSON.parse(await readBody(req) || "{}");
+      const notes = normalizeNotes(body.notes);
+      const quiz = await makeQuiz(notes);
+      const quizId = randomUUID();
+      quizzes.set(quizId, { notes, quiz });
+      send(res, 200, {
+        quizId,
+        engine: quiz.engine,
+        sentences: quiz.sentences,
+        questions: quiz.questions.map((question) => ({
+          id: question.id,
+          prompt: question.prompt,
+          choices: question.choices,
+        })),
+      });
+      return;
+    }
+    if (req.method === "POST" && req.url === "/api/grade") {
+      const body = JSON.parse(await readBody(req) || "{}");
+      const stored = quizzes.get(body.quizId);
+      if (!stored) {
+        send(res, 400, { error: "Make a quiz before checking answers." });
+        return;
+      }
+      send(res, 200, gradeQuiz(stored.quiz, body.answers || {}));
+      return;
+    }
+    if (req.method === "GET") {
+      serveStatic(req, res);
+      return;
+    }
+    send(res, 405, { error: "Method not allowed." });
+  } catch (error) {
+    send(res, 400, { error: error.message || "Could not complete that request." });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`NoteProof running at http://127.0.0.1:${PORT}`);
+});
